@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ჯვარი 3D</title>
+<meta name="claude:search" content="Interactive 3D viewer of a silver pectoral cross with a crown, ruby settings and a pear drop, built for 3D printing and enamel. Rotate and zoom the model, tilt the hinged crown, swing the drop, explode the parts and preview enamel colours. Looks like a jeweller's product turntable on a dark background.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0e11;--panel:#16181d;--ink:#eceef2;--mute:#9aa0ab;--line:#2a2e36;--acc:#c9a34e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 "Noto Sans Georgian",system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-columns:minmax(0,1fr) 300px;height:100dvh}
+#stage{position:relative;background:radial-gradient(120% 90% at 50% 35%,#23262e 0,#0d0e11 70%)}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px;pointer-events:none}
+#hud{position:absolute;left:14px;top:12px;font-size:13px;color:var(--mute);pointer-events:none}
+#hud b{display:block;color:var(--ink);font-size:20px;font-weight:700;line-height:1.1}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:18px}
+h2{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--mute)}
+label.r{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:14px}
+label.r output{color:var(--acc);font-variant-numeric:tabular-nums}
+input[type=range]{grid-column:1/-1;width:100%;height:32px;accent-color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:14px;color:var(--ink);background:#20232a;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sw{width:44px;padding:0;border-radius:50%;border:2px solid var(--line)}
+.sw[aria-pressed=true]{border-color:var(--ink)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:13px}
+dt{color:var(--mute)}dd{margin:0}
+@media(max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:58dvh auto;height:auto}html,body{overflow:auto}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+<div id="app">
+  <div id="stage"><div id="hud"><b>30 × 40 მმ</b>ფირფიტა 3 მმ · ჩარჩო 5.5 მმ</div><div id="load">მოდელი იტვირთება…</div></div>
+  <aside>
+    <section>
+      <h2>მოძრაობა</h2>
+      <label class="r">გვირგვინის დახრა <output id="o1">0°</output><input id="tilt" type="range" min="-35" max="35" value="0"></label>
+      <label class="r">წვეთი წინ / უკან <output id="o2">0°</output><input id="fb" type="range" min="-40" max="40" value="0"></label>
+      <label class="r">წვეთი გვერდზე <output id="o3">0°</output><input id="side" type="range" min="-30" max="30" value="0"></label>
+    </section>
+    <section>
+      <h2>ხედი</h2>
+      <div class="row">
+        <button id="enamel" aria-pressed="true">მინანქარი</button>
+        <button id="explode" aria-pressed="false">ნაწილებად</button>
+        <button id="spin" aria-pressed="false">ტრიალი</button>
+        <button id="reset">თავიდან</button>
+      </div>
+      <div class="row" id="views" style="margin-top:8px">
+        <button data-v="front">წინიდან</button><button data-v="side">გვერდიდან</button><button data-v="angle">კუთხით</button><button data-v="back">უკნიდან</button>
+      </div>
+    </section>
+    <section>
+      <h2>მინანქრის ფერი</h2>
+      <div class="row" id="colors"></div>
+    </section>
+    <section>
+      <h2>ზომები</h2>
+      <dl>
+        <dt>სხეული</dt><dd>30 × 40 × 5.5 მმ</dd>
+        <dt>გვირგვინი</dt><dd>11.6 × 11.7 × 6.5 მმ</dd>
+        <dt>წვეთი</dt><dd>6 × 11 × 2 მმ</dd>
+        <dt>თვლები</dt><dd>4 × 3 მმ მრგვალი, 4×5 ოვალი, 5×7 წვეთი</dd>
+        <dt>მინანქარი</dt><dd>უჯრა 1 მმ სიღრმის, კედელი 0.7 მმ</dd>
+        <dt>წონა</dt><dd>≈ 29 გ, 925 ვერცხლი</dd>
+      </dl>
+    </section>
+  </aside>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
+{
+const HY=16.7, EY=-25.4, ZC=1.5;
+const stage=document.getElementById('stage'), load=document.getElementById('load');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.3;
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+const cam=new THREE.PerspectiveCamera(30,1,0.5,2000);
+const ctl=new OrbitControls(cam,renderer.domElement); ctl.enableDamping=true; ctl.target.set(0,-3,2);
+const key=new THREE.DirectionalLight(0xffffff,1.2); key.position.set(40,80,120); scene.add(key);
+
+const silver=new THREE.MeshPhysicalMaterial({color:0xf2f2f4,metalness:1,roughness:0.16,envMapIntensity:1.6});
+const ruby=new THREE.MeshPhysicalMaterial({color:0x9a0718,metalness:0,roughness:0.02,transmission:0.55,thickness:2,ior:1.77,clearcoat:1,envMapIntensity:1.6,flatShading:true});
+const enamel=new THREE.MeshPhysicalMaterial({color:0x1f3f9a,roughness:0.08,clearcoat:1,clearcoatRoughness:0.04});
+const COLORS=[['ლურჯი',0x1f3f9a],['ფირუზი',0x1aa3a3],['მწვანე',0x1f7a45],['წითელი',0x9e1b22],['თეთრი',0xf3f1ea],['შავი',0x15151a]];
+
+const R={}; // rigs
+function rig(name,pivot){const g=new THREE.Group(); g.position.copy(pivot); scene.add(g); R[name]=g; return g;}
+const body=rig('body',new THREE.Vector3(0,0,0));
+const crownP=rig('crown',new THREE.Vector3(0,HY,ZC));
+const dropP=rig('drop',new THREE.Vector3(0,EY,ZC)); const dropSide=new THREE.Group(); dropSide.position.set(0,-0.75,0); dropP.add(dropSide);
+const dropInner=new THREE.Group(); dropInner.position.set(0,0.75,0); dropSide.add(dropInner);
+
+let enamelMesh;
+const MODEL_URL='https://cdn.jsdelivr.net/gh/WERSIT35/cross-3d-viewer@main/model.glb';
+new GLTFLoader().load(MODEL_URL,g=>{
+  const map={body:[body,null,silver],crown:[crownP,new THREE.Vector3(0,-HY,-ZC),silver],pin:[crownP,new THREE.Vector3(0,-HY,-ZC),silver],
+    drop:[dropInner,new THREE.Vector3(0,-EY,-ZC),silver],gems_body:[body,null,ruby],gems_crown:[crownP,new THREE.Vector3(0,-HY,-ZC),ruby],
+    gems_drop:[dropInner,new THREE.Vector3(0,-EY,-ZC),ruby],enamel:[body,null,enamel]};
+  g.scene.traverse(o=>{ if(!o.isMesh) return; const m=map[o.name]; if(!m) return;
+    let geo=o.geometry.clone(); geo.applyMatrix4(o.matrixWorld);
+    if(m[2]!==ruby) geo=toCreasedNormals(geo,Math.PI/6);
+    if(m[1]) geo.translate(m[1].x,m[1].y,m[1].z);
+    const mesh=new THREE.Mesh(geo,m[2]); m[0].add(mesh); if(o.name==='enamel') enamelMesh=mesh;
+    if(o.name==='pin') pinMesh=mesh; });
+  load.remove(); view('angle',true);
+},e=>{ if(e.total) load.textContent=`მოდელი იტვირთება… ${Math.round(e.loaded/e.total*100)}%`; },()=>{load.textContent='მოდელი ვერ ჩაიტვირთა';});
+let pinMesh;
+
+const $=id=>document.getElementById(id);
+const deg=v=>v*Math.PI/180;
+let explode=0, explodeT=0;
+function apply(){
+  R.crown.rotation.x=-deg(+$('tilt').value); $('o1').textContent=$('tilt').value+'°';
+  dropP.rotation.x=deg(+$('fb').value); $('o2').textContent=$('fb').value+'°';
+  dropSide.rotation.z=deg(+$('side').value); $('o3').textContent=$('side').value+'°';
+}
+['tilt','fb','side'].forEach(id=>$(id).addEventListener('input',apply));
+function toggle(b,fn){b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',on); fn(on);});}
+toggle($('enamel'),on=>{ if(enamelMesh) enamelMesh.visible=on; });
+toggle($('explode'),on=>{ explodeT=on?1:0; });
+toggle($('spin'),on=>{ ctl.autoRotate=on; ctl.autoRotateSpeed=1.6; });
+$('colors').innerHTML=COLORS.map(([n,c],i)=>`<button class="sw" aria-label="${n}" title="${n}" aria-pressed="${i==0}" data-c="${c}" style="background:#${c.toString(16).padStart(6,'0')}"></button>`).join('');
+$('colors').addEventListener('click',e=>{const b=e.target.closest('.sw'); if(!b) return;
+  $('colors').querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x===b)); enamel.color.setHex(+b.dataset.c);
+  if(enamelMesh){enamelMesh.visible=true; $('enamel').setAttribute('aria-pressed','true');}});
+const VIEWS={front:[0,-4,165],side:[165,-4,1.5],angle:[90,38,130],back:[0,-4,-165]};
+function view(v,instant){const p=VIEWS[v]; cam.position.set(p[0],p[1],p[2]); ctl.target.set(0,-4,2); ctl.update();}
+$('views').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) view(b.dataset.v);});
+$('reset').addEventListener('click',()=>{['tilt','fb','side'].forEach(id=>$(id).value=0); apply(); explodeT=0; $('explode').setAttribute('aria-pressed','false'); view('angle');});
+
+const ro=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight; renderer.setSize(w,h,false); cam.aspect=w/h;
+  cam.fov=w<h?42:30; cam.updateProjectionMatrix();}); ro.observe(stage);
+apply();
+renderer.setAnimationLoop(()=>{
+  explode+=(explodeT-explode)*0.12;
+  R.crown.position.y=HY+explode*9; if(pinMesh) pinMesh.position.y=explode*-4.5;
+  dropP.position.y=EY-explode*6;
+  ctl.update(); renderer.render(scene,cam);
+});
+}
+</script>
+</body>
+</html>
