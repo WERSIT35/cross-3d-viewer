@@ -42,7 +42,7 @@ dt{color:var(--mute)}dd{margin:0}
   <aside>
     <section>
       <h2>მოძრაობა</h2>
-      <label class="r">გვირგვინის დახრა <output id="o1">0°</output><input id="tilt" type="range" min="-35" max="35" value="0"></label>
+      <label class="r">გვირგვინის დახრა <output id="o1">0°</output><input id="tilt" type="range" min="-35" max="30" value="0"></label>
       <label class="r">წვეთი წინ / უკან <output id="o2">0°</output><input id="fb" type="range" min="-40" max="40" value="0"></label>
       <label class="r">წვეთი გვერდზე <output id="o3">0°</output><input id="side" type="range" min="-30" max="30" value="0"></label>
     </section>
@@ -51,6 +51,7 @@ dt{color:var(--mute)}dd{margin:0}
       <div class="row">
         <button id="enamel" aria-pressed="true">მინანქარი</button>
         <button id="explode" aria-pressed="false">ნაწილებად</button>
+        <button id="gems" aria-pressed="true">ქვები</button>
         <button id="spin" aria-pressed="false">ტრიალი</button>
         <button id="reset">თავიდან</button>
       </div>
@@ -107,6 +108,7 @@ const crownP=rig('crown',new THREE.Vector3(0,HY,ZC));
 const dropP=rig('drop',new THREE.Vector3(0,EY,ZC)); const dropSide=new THREE.Group(); dropSide.position.set(0,-0.75,0); dropP.add(dropSide);
 const dropInner=new THREE.Group(); dropInner.position.set(0,0.75,0); dropSide.add(dropInner);
 
+const gemMeshes=[];
 let enamelMesh;
 const MODEL_URL='https://cdn.jsdelivr.net/gh/WERSIT35/cross-3d-viewer@main/model.glb';
 new GLTFLoader().load(MODEL_URL,g=>{
@@ -117,7 +119,7 @@ new GLTFLoader().load(MODEL_URL,g=>{
     let geo=o.geometry.clone(); geo.applyMatrix4(o.matrixWorld);
     if(m[2]!==ruby) geo=toCreasedNormals(geo,Math.PI/6);
     if(m[1]) geo.translate(m[1].x,m[1].y,m[1].z);
-    const mesh=new THREE.Mesh(geo,m[2]); m[0].add(mesh); if(o.name==='enamel') enamelMesh=mesh;
+    const mesh=new THREE.Mesh(geo,m[2]); m[0].add(mesh); if(o.name==='enamel') enamelMesh=mesh; if(m[2]===ruby) gemMeshes.push(mesh);
     if(o.name==='pin') pinMesh=mesh; });
   load.remove(); view('angle',true);
 },e=>{ if(e.total) load.textContent=`მოდელი იტვირთება… ${Math.round(e.loaded/e.total*100)}%`; },()=>{load.textContent='მოდელი ვერ ჩაიტვირთა';});
@@ -135,6 +137,7 @@ function apply(){
 function toggle(b,fn){b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',on); fn(on);});}
 toggle($('enamel'),on=>{ if(enamelMesh) enamelMesh.visible=on; });
 toggle($('explode'),on=>{ explodeT=on?1:0; });
+toggle($('gems'),on=>{ gemMeshes.forEach(g=>g.visible=on); });
 toggle($('spin'),on=>{ ctl.autoRotate=on; ctl.autoRotateSpeed=1.6; });
 $('colors').innerHTML=COLORS.map(([n,c],i)=>`<button class="sw" aria-label="${n}" title="${n}" aria-pressed="${i==0}" data-c="${c}" style="background:#${c.toString(16).padStart(6,'0')}"></button>`).join('');
 $('colors').addEventListener('click',e=>{const b=e.target.closest('.sw'); if(!b) return;
@@ -143,7 +146,7 @@ $('colors').addEventListener('click',e=>{const b=e.target.closest('.sw'); if(!b)
 const VIEWS={front:[0,-4,165],side:[165,-4,1.5],angle:[90,38,130],back:[0,-4,-165]};
 function view(v,instant){const p=VIEWS[v]; cam.position.set(p[0],p[1],p[2]); ctl.target.set(0,-4,2); ctl.update();}
 $('views').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) view(b.dataset.v);});
-$('reset').addEventListener('click',()=>{['tilt','fb','side'].forEach(id=>$(id).value=0); apply(); explodeT=0; $('explode').setAttribute('aria-pressed','false'); view('angle');});
+$('reset').addEventListener('click',()=>{ gemMeshes.forEach(g=>g.visible=true); $('gems').setAttribute('aria-pressed','true');['tilt','fb','side'].forEach(id=>$(id).value=0); apply(); explodeT=0; $('explode').setAttribute('aria-pressed','false'); view('angle');});
 
 const ro=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight; renderer.setSize(w,h,false); cam.aspect=w/h;
   cam.fov=w<h?42:30; cam.updateProjectionMatrix();}); ro.observe(stage);
